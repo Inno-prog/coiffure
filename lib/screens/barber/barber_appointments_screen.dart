@@ -4,8 +4,24 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../providers/app_provider.dart';
 
+import '../../widgets/top_bar_actions.dart';
+
 class BarberAppointmentsScreen extends StatefulWidget {
-  const BarberAppointmentsScreen({super.key});
+  final VoidCallback? onNotificationTap;
+
+  /// Bouton retour : présent uniquement quand l'écran est ouvert par-dessus
+  /// la barre d'onglets du shell.
+  final VoidCallback? onBack;
+
+  /// Alias de [onBack] utilisé par l'écran de notifications.
+  final VoidCallback? onClose;
+
+  const BarberAppointmentsScreen({
+    super.key,
+    this.onNotificationTap,
+    this.onBack,
+    this.onClose,
+  });
 
   @override
   State<BarberAppointmentsScreen> createState() => _BarberAppointmentsScreenState();
@@ -45,11 +61,22 @@ class _BarberAppointmentsScreenState extends State<BarberAppointmentsScreen>
         backgroundColor: kPrimaryColor,
         title: const Text('Rendez-vous', style: TextStyle(color: Colors.white)),
         automaticallyImplyLeading: false,
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: widget.onBack,
+              ),
+        actions: [
+          TopBarActions(
+            onNotificationTap: widget.onNotificationTap,
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: kGoldColor,
-          labelColor: kGoldColor,
-          unselectedLabelColor: Colors.white60,
+          indicatorColor: kPrimaryColor,
+          labelColor: kPrimaryColor,
+          unselectedLabelColor: kTextSecondaryColor,
           tabs: [
             Tab(
               child: Row(
@@ -67,7 +94,7 @@ class _BarberAppointmentsScreenState extends State<BarberAppointmentsScreen>
                       child: Text(
                         '${pending.length}',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: kTextPrimaryColor,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -87,13 +114,13 @@ class _BarberAppointmentsScreenState extends State<BarberAppointmentsScreen>
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: const BoxDecoration(
-                        color: Colors.green,
+                        color: kPrimaryColor,
                         shape: BoxShape.circle,
                       ),
                       child: Text(
                         '${accepted.length}',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: kTextPrimaryColor,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -127,12 +154,12 @@ class _BarberAppointmentsScreenState extends State<BarberAppointmentsScreen>
             Icon(
               showActions ? Icons.schedule : Icons.check_circle_outline,
               size: 64,
-              color: Colors.white38,
+              color: kTextMutedColor,
             ),
             const SizedBox(height: 16),
             Text(
               showActions ? 'Aucun rendez-vous en attente' : 'Aucun rendez-vous',
-              style: const TextStyle(color: Colors.white60, fontSize: 18),
+              style: const TextStyle(color: kTextSecondaryColor, fontSize: 18),
             ),
           ],
         ),
@@ -151,6 +178,7 @@ class _BarberAppointmentsScreenState extends State<BarberAppointmentsScreen>
       },
     );
   }
+
 }
 
 class _AppointmentCard extends StatelessWidget {
@@ -179,7 +207,7 @@ class _AppointmentCard extends StatelessWidget {
         statusIcon = Icons.access_time;
         break;
       case AppointmentStatus.accepted:
-        statusColor = Colors.green;
+        statusColor = kPrimaryColor;
         statusText = 'Confirmé';
         statusIcon = Icons.check_circle;
         break;
@@ -189,7 +217,7 @@ class _AppointmentCard extends StatelessWidget {
         statusIcon = Icons.cancel;
         break;
       case AppointmentStatus.cancelled:
-        statusColor = Colors.grey;
+        statusColor = kTextMutedColor;
         statusText = 'Annulé';
         statusIcon = Icons.cancel_outlined;
         break;
@@ -203,7 +231,7 @@ class _AppointmentCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: kShadowColor,
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -219,16 +247,15 @@ class _AppointmentCard extends StatelessWidget {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [kGoldColor, kGoldColor.withOpacity(0.7)],
-                  ),
+                  color: kCardColor,
                   shape: BoxShape.circle,
+                  border: Border.all(color: kPrimaryColor, width: 2),
                 ),
                 child: Center(
                   child: Text(
                     appointment.clientName[0].toUpperCase(),
                     style: const TextStyle(
-                      color: kPrimaryColor,
+                      color: kTextPrimaryColor,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -242,8 +269,10 @@ class _AppointmentCard extends StatelessWidget {
                   children: [
                     Text(
                       appointment.clientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: kTextPrimaryColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -251,7 +280,7 @@ class _AppointmentCard extends StatelessWidget {
                     Text(
                       'Client',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.7),
+                        color: kTextSecondaryColor,
                         fontSize: 12,
                       ),
                     ),
@@ -270,12 +299,16 @@ class _AppointmentCard extends StatelessWidget {
                   children: [
                     Icon(statusIcon, color: statusColor, size: 16),
                     const SizedBox(width: 4),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Text(
+                        statusText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -295,24 +328,30 @@ class _AppointmentCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.content_cut, color: kGoldColor, size: 20),
+                const Icon(Icons.content_cut, color: kPrimaryColor, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     appointment.styleName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: kTextPrimaryColor,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                Text(
-                  '${appointment.price.toStringAsFixed(0)} FCFA',
-                  style: const TextStyle(
-                    color: kGoldColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(width: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${appointment.price.toStringAsFixed(0)} FCFA',
+                    style: const TextStyle(
+                      color: kPrimaryColor,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -325,25 +364,28 @@ class _AppointmentCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
+              color: kPrimaryColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.calendar_today, color: Colors.blue, size: 20),
+                const Icon(Icons.calendar_today, color: kPrimaryColor, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     fmt.format(appointment.dateTime),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kTextPrimaryColor, fontSize: 14),
                   ),
                 ),
-                const Icon(Icons.access_time, color: Colors.blue, size: 20),
+                const SizedBox(width: 8),
+                const Icon(Icons.access_time, color: kPrimaryColor, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   fmtTime.format(appointment.dateTime),
                   style: const TextStyle(
-                    color: Colors.blue,
+                    color: kPrimaryColor,
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                   ),
@@ -371,9 +413,15 @@ class _AppointmentCard extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Colors.red),
                       foregroundColor: Colors.red,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 12),
                     ),
                     icon: const Icon(Icons.close, size: 18),
-                    label: const Text('Refuser'),
+                    label: const Text(
+                      'Refuser',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -384,22 +432,155 @@ class _AppointmentCard extends StatelessWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Rendez-vous confirmé !'),
-                          backgroundColor: Colors.green,
+                          backgroundColor: kPrimaryColor,
                         ),
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: kPrimaryColor,
+                      foregroundColor: kTextPrimaryColor,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 12),
                     ),
                     icon: const Icon(Icons.check, size: 18),
-                    label: const Text('Accepter'),
+                    label: const Text(
+                      'Accepter',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // Encaissement en espèces : le coiffeur confirme avoir reçu
+            // l'argent après avoir effectué la coiffure.
+            if (appointment.status == AppointmentStatus.accepted) ...[
+              const SizedBox(height: 12),
+              if (appointment.isPaid)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: kPrimaryColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: kPrimaryColor),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.check_circle,
+                          color: kPrimaryColor, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          appointment.paidAt != null
+                              ? 'Paiement reçu le ${DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR').format(appointment.paidAt!)}'
+                              : 'Paiement reçu en espèces',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: kPrimaryColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _confirmCashPayment(
+                        context, provider, appointment),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: kPrimaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const Icon(Icons.payments, size: 18),
+                    label: const Text(
+                      'Encaisser en espèces',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Demande confirmation avant de valider un règlement en espèces.
+  Future<void> _confirmCashPayment(
+    BuildContext context,
+    AppProvider provider,
+    Appointment appointment,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kCardColor,
+        title: const Text('Encaisser en espèces',
+            style: TextStyle(color: kTextPrimaryColor)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Confirmez avoir reçu ${appointment.price.toStringAsFixed(0)} FCFA '
+              'en espèces de ${appointment.clientName}.',
+              style: const TextStyle(color: kTextSecondaryColor, fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: kPrimaryColor, size: 18),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Le client règle sur place. Cette action ne peut être faite qu\'une fois la prestation terminée.',
+                    style: TextStyle(color: kTextSecondaryColor, fontSize: 12),
                   ),
                 ),
               ],
             ),
           ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler',
+                style: TextStyle(color: kTextSecondaryColor)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kPrimaryColor,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Confirmer',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
         ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await provider.markAppointmentAsPaid(appointment.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Paiement en espèces enregistré'),
+        backgroundColor: kPrimaryColor,
       ),
     );
   }

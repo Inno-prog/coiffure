@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/app_provider.dart';
+import '../../widgets/top_bar_actions.dart';
 
 class ClientProfileScreen extends StatefulWidget {
-  const ClientProfileScreen({super.key});
+  final VoidCallback? onNotificationTap;
+
+  const ClientProfileScreen({
+    super.key,
+    this.onNotificationTap,
+  });
 
   @override
   State<ClientProfileScreen> createState() => _ClientProfileScreenState();
@@ -56,7 +62,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Profil mis à jour avec succès'),
-        backgroundColor: Colors.green,
+        backgroundColor: kPrimaryColor,
       ),
     );
   }
@@ -75,9 +81,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
         title: const Text('Mon Profil', style: TextStyle(color: Colors.white)),
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
-            onPressed: () => provider.logout(),
-            icon: const Icon(Icons.logout, color: Colors.white70),
+          TopBarActions(
+            onNotificationTap: widget.onNotificationTap,
           ),
         ],
       ),
@@ -99,16 +104,15 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [kGoldColor, kGoldColor.withOpacity(0.7)],
-                      ),
+                      color: kCardColor,
                       shape: BoxShape.circle,
+                      border: Border.all(color: kPrimaryColor, width: 3),
                     ),
                     child: Center(
                       child: Text(
                         user.name[0].toUpperCase(),
                         style: const TextStyle(
-                          color: kPrimaryColor,
+                          color: kTextPrimaryColor,
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
                         ),
@@ -118,8 +122,11 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   const SizedBox(height: 16),
                   Text(
                     user.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: kTextPrimaryColor,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
@@ -128,7 +135,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   Text(
                     'Client CoiffPro',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: kTextSecondaryColor,
                       fontSize: 16,
                     ),
                   ),
@@ -136,13 +143,23 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   
                   // Statistiques
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStat('Rendez-vous', '${appointments.length}'),
-                      Container(width: 1, height: 40, color: Colors.white24),
-                      _buildStat('Complétés', '$completedAppointments'),
-                      Container(width: 1, height: 40, color: Colors.white24),
-                      _buildStat('En attente', '${appointments.where((a) => a.status == AppointmentStatus.pending).length}'),
+                      Expanded(
+                        child: _buildStat(
+                            'Rendez-vous', '${appointments.length}'),
+                      ),
+                      Container(width: 1, height: 40, color: kBorderColor),
+                      Expanded(
+                        child:
+                            _buildStat('Complétés', '$completedAppointments'),
+                      ),
+                      Container(width: 1, height: 40, color: kBorderColor),
+                      Expanded(
+                        child: _buildStat(
+                          'En attente',
+                          '${appointments.where((a) => a.status == AppointmentStatus.pending).length}',
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -164,14 +181,17 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Informations personnelles',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                        const Expanded(
+                          child: Text(
+                            'Informations personnelles',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: kTextPrimaryColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         TextButton.icon(
@@ -184,12 +204,14 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                           },
                           icon: Icon(
                             _isEditing ? Icons.save : Icons.edit,
-                            color: kGoldColor,
+                            color: kPrimaryColor,
                             size: 18,
                           ),
                           label: Text(
                             _isEditing ? 'Sauvegarder' : 'Modifier',
-                            style: const TextStyle(color: kGoldColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: kPrimaryColor),
                           ),
                         ),
                       ],
@@ -219,12 +241,12 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                                 _addressController.text = user.address ?? '';
                               },
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Colors.white38),
+                                side: const BorderSide(color: kTextMutedColor),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: const Text(
                                 'Annuler',
-                                style: TextStyle(color: Colors.white70),
+                                style: TextStyle(color: kTextSecondaryColor),
                               ),
                             ),
                           ),
@@ -233,7 +255,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                             child: ElevatedButton(
                               onPressed: _saveProfile,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: kGoldColor,
+                                backgroundColor: kPrimaryColor,
+                                foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: const Text(
@@ -261,19 +284,25 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   Widget _buildStat(String label, String value) {
     return Column(
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: kGoldColor,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: kPrimaryColor,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           label,
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.7),
+            color: kTextSecondaryColor,
             fontSize: 12,
           ),
         ),
@@ -293,32 +322,32 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
       enabled: _isEditing,
       keyboardType: keyboardType,
       style: TextStyle(
-        color: _isEditing ? Colors.white : Colors.white70,
+        color: _isEditing ? kTextPrimaryColor : kTextSecondaryColor,
       ),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(
-          color: _isEditing ? Colors.white54 : Colors.white38,
+          color: _isEditing ? kTextSecondaryColor : kTextMutedColor,
         ),
         prefixIcon: Icon(
           icon,
-          color: _isEditing ? kGoldColor : Colors.white38,
+          color: _isEditing ? kPrimaryColor : kTextMutedColor,
         ),
         filled: true,
         fillColor: _isEditing ? kPrimaryColor.withOpacity(0.3) : Colors.transparent,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: _isEditing ? Colors.white24 : Colors.transparent,
+            color: _isEditing ? kBorderColor : Colors.transparent,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.white24),
+          borderSide: const BorderSide(color: kBorderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: kGoldColor),
+          borderSide: const BorderSide(color: kPrimaryColor),
         ),
       ),
       validator: required 

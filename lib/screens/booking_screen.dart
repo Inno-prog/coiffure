@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:om_sdk/om_sdk.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 
@@ -17,9 +16,10 @@ class BookingScreen extends StatefulWidget {
 class _BookingScreenState extends State<BookingScreen> {
   TimeSlot? _selectedSlot;
   bool _isLoading = false;
-  bool _isProcessingPayment = false;
 
-  void _confirmBooking() async {
+  /// La réservation se fait SANS paiement : aucune API de paiement mobile n'est
+  /// encore disponible. Le règlement se fait en espèces à la fin de la prestation.
+  Future<void> _confirmBooking() async {
     if (_selectedSlot == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -33,11 +33,12 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _isLoading = true);
 
     final provider = context.read<AppProvider>();
-    final error = provider.bookAppointment(
+    final error = await provider.bookAppointment(
       styleId: widget.style.id,
       slotId: _selectedSlot!.id,
     );
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (error != null) {
@@ -47,197 +48,141 @@ class _BookingScreenState extends State<BookingScreen> {
           backgroundColor: Colors.red,
         ),
       );
-    } else {
-      final appointment = provider.getClientAppointments().lastWhere(
-        (a) => a.slotId == _selectedSlot!.id && a.styleId == widget.style.id,
-      );
-
-      _showPaymentDialog(appointment);
+      return;
     }
+
+    _showBookingSuccessDialog();
   }
 
-  void _showPaymentDialog(Appointment appointment) {
-    final phoneController = TextEditingController(text: context.read<AppProvider>().currentUser?.phone ?? '');
+  void _showBookingSuccessDialog() {
+    final barber =
+        context.read<AppProvider>().barbers.firstWhere(
+              (b) => b.id == widget.style.barberId,
+              orElse: () => context.read<AppProvider>().currentUser!,
+            );
+    final slot = _selectedSlot!;
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: kCardColor,
-        title: const Text('Effectuer le paiement', style: TextStyle(color: Colors.white)),
-        content: Column(
+        title: const Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Montant à payer : ${appointment.price.toStringAsFixed(0)} FCFA',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: phoneController,
-              keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Numéro Orange Money',
-                labelStyle: TextStyle(color: Colors.white54),
-                filled: true,
-                fillColor: kPrimaryColor,
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+            Icon(Icons.check_circle, color: kPrimaryColor, size: 28),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Réservation envoyée',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: kTextPrimaryColor,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: _isProcessingPayment
-                ? null
-                : () {
-                    Navigator.pop(dialogContext);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Paiement annulé'),
-                        backgroundColor: Colors.orange,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _row('Coiffure', widget.style.name),
+              _row('Coiffeur', barber.name),
+              _row(
+                'Date',
+                DateFormat('EEEE dd MMMM yyyy', 'fr_FR')
+                    .format(slot.dateTime),
+              ),
+              _row('Heure', DateFormat('HH:mm').format(slot.dateTime)),
+              _row('Montant',
+                  '${widget.style.price.toStringAsFixed(0)} FCFA'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: kPrimaryColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kPrimaryColor.withValues(alpha: 0.4)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.payments_outlined,
+                        color: kPrimaryColor, size: 22),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Paiement en espèces',
+                            style: TextStyle(
+                              color: kPrimaryColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Aucun paiement n\'est demandé maintenant. '
+                            'Vous réglerez en espèces à la fin de votre coiffure.',
+                            style: TextStyle(color: kTextSecondaryColor, fontSize: 13),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-            child: const Text('Annuler', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            onPressed: _isProcessingPayment
-                ? null
-                : () async {
-                    final phone = phoneController.text.trim();
-                    if (phone.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Veuillez saisir votre numéro Orange Money'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      return;
-                    }
-
-                    Navigator.pop(dialogContext);
-                    await _performPayment(
-                      appointmentId: appointment.id,
-                      amount: appointment.price,
-                      phoneNumber: phone,
-                    );
-                  },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: kGoldColor,
-              foregroundColor: kPrimaryColor,
-            ),
-            child: _isProcessingPayment
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      color: kPrimaryColor,
-                      strokeWidth: 2,
                     ),
-                  )
-                : const Text(
-                    'Effectuer le paiement',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kPrimaryColor,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('OK',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _performPayment({
-    required String appointmentId,
-    required double amount,
-    required String phoneNumber,
-  }) async {
-    if (OMConfig.clientId.isEmpty ||
-        OMConfig.clientSecret.isEmpty ||
-        OMConfig.callbackUrl.isEmpty) {
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: kCardColor,
-          title: const Text('Paiement non configuré', style: TextStyle(color: Colors.white)),
-          content: const Text(
-            'Configurez les identifiants Orange Money dans OMConfig.init avant de payer.',
-            style: TextStyle(color: Colors.white70),
+  Widget _row(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 78,
+            child: Text(label,
+                style: const TextStyle(color: kTextSecondaryColor, fontSize: 13)),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK', style: TextStyle(color: kGoldColor)),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: kTextPrimaryColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold),
             ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isProcessingPayment = true);
-
-    try {
-      final transaction = await OMMoneyService().sendMoney(
-        amount: amount.toStringAsFixed(0),
-        phoneNumber: phoneNumber,
-        transactionId: 'coiffpro_$appointmentId',
-      );
-
-      if (!mounted) return;
-
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: kCardColor,
-          title: const Text('Paiement lancé', style: TextStyle(color: Colors.white)),
-          content: Text(
-            transaction.paymentUrl == null || transaction.paymentUrl!.isEmpty
-                ? transaction.message
-                : 'Suivez la procédure Orange Money pour finaliser le paiement.',
-            style: const TextStyle(color: Colors.white70),
           ),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kGoldColor,
-                foregroundColor: kPrimaryColor,
-              ),
-              child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          backgroundColor: kCardColor,
-          title: const Text('Échec du paiement', style: TextStyle(color: Colors.white)),
-          content: Text(
-            'Impossible de lancer le paiement. Vérifiez vos identifiants Orange Money et réessayez.',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK', style: TextStyle(color: kGoldColor)),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isProcessingPayment = false);
-      }
-    }
+        ],
+      ),
+    );
   }
 
   @override
@@ -269,7 +214,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: kShadowColor,
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -296,8 +241,10 @@ class _BookingScreenState extends State<BookingScreen> {
                       children: [
                         Text(
                           widget.style.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: kTextPrimaryColor,
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                           ),
@@ -310,7 +257,7 @@ class _BookingScreenState extends State<BookingScreen> {
                               height: 24,
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
-                                  colors: [kGoldColor, kGoldColor.withOpacity(0.7)],
+                                  colors: [kPrimaryColor, kPrimaryColor.withOpacity(0.7)],
                                 ),
                                 shape: BoxShape.circle,
                               ),
@@ -318,7 +265,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                 child: Text(
                                   barber.name[0].toUpperCase(),
                                   style: const TextStyle(
-                                    color: kPrimaryColor,
+                                    color: kTextPrimaryColor,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -326,16 +273,21 @@ class _BookingScreenState extends State<BookingScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              barber.name,
-                              style: const TextStyle(color: kGoldColor, fontSize: 16),
+                            Flexible(
+                              child: Text(
+                                barber.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: kPrimaryColor, fontSize: 16),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
                         Text(
                           widget.style.description,
-                          style: const TextStyle(color: Colors.white60, fontSize: 14),
+                          style: const TextStyle(color: kTextSecondaryColor, fontSize: 14),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -344,16 +296,19 @@ class _BookingScreenState extends State<BookingScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [kGoldColor, kGoldColor.withOpacity(0.8)],
+                              colors: [kPrimaryColor, kPrimaryColor.withOpacity(0.8)],
                             ),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: Text(
-                            '${widget.style.price.toStringAsFixed(0)} FCFA',
-                            style: const TextStyle(
-                              color: kPrimaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${widget.style.price.toStringAsFixed(0)} FCFA',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
                         ),
@@ -369,14 +324,18 @@ class _BookingScreenState extends State<BookingScreen> {
             // Titre sélection créneau
             const Row(
               children: [
-                Icon(Icons.schedule, color: kGoldColor, size: 24),
+                Icon(Icons.schedule, color: kPrimaryColor, size: 24),
                 SizedBox(width: 8),
-                Text(
-                  'Choisissez votre créneau',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Choisissez votre créneau',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: kTextPrimaryColor,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -394,16 +353,16 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
                 child: const Column(
                   children: [
-                    Icon(Icons.event_busy, color: Colors.white38, size: 64),
+                    Icon(Icons.event_busy, color: kTextMutedColor, size: 64),
                     SizedBox(height: 16),
                     Text(
                       'Aucun créneau disponible',
-                      style: TextStyle(color: Colors.white60, fontSize: 18),
+                      style: TextStyle(color: kTextSecondaryColor, fontSize: 18),
                     ),
                     SizedBox(height: 8),
                     Text(
                       'Le coiffeur n a pas encore publie ses disponibilites',
-                      style: TextStyle(color: Colors.white38, fontSize: 14),
+                      style: TextStyle(color: kTextMutedColor, fontSize: 14),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -420,10 +379,10 @@ class _BookingScreenState extends State<BookingScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [kGoldColor.withOpacity(0.1), kGoldColor.withOpacity(0.05)],
+                    colors: [kPrimaryColor.withOpacity(0.1), kPrimaryColor.withOpacity(0.05)],
                   ),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: kGoldColor.withOpacity(0.3)),
+                  border: Border.all(color: kPrimaryColor.withOpacity(0.3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,7 +390,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     const Text(
                       'Récapitulatif de votre réservation',
                       style: TextStyle(
-                        color: kGoldColor,
+                        color: kPrimaryColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -448,6 +407,7 @@ class _BookingScreenState extends State<BookingScreen> {
                       DateFormat('HH:mm').format(_selectedSlot!.dateTime),
                     ),
                     _buildSummaryRow('Prix', '${widget.style.price.toStringAsFixed(0)} FCFA'),
+                    _buildSummaryRow('Paiement', 'En espèces (à la fin)'),
                   ],
                 ),
               ),
@@ -460,8 +420,9 @@ class _BookingScreenState extends State<BookingScreen> {
               child: ElevatedButton(
                 onPressed: _selectedSlot == null || _isLoading ? null : _confirmBooking,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: kGoldColor,
-                  disabledBackgroundColor: kGoldColor.withOpacity(0.5),
+                  backgroundColor: kPrimaryColor,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: kPrimaryColor.withOpacity(0.5),
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -495,14 +456,50 @@ class _BookingScreenState extends State<BookingScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: kPrimaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                border: Border.all(color: kPrimaryColor.withValues(alpha: 0.35)),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline, color: Colors.blue, size: 24),
+                  Icon(Icons.payments_outlined, color: kPrimaryColor, size: 24),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Paiement en espèces',
+                          style: TextStyle(
+                            color: kPrimaryColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Vous réservez sans payer. Le règlement se fait en espèces à la fin de votre coiffure.',
+                          style: TextStyle(color: kTextSecondaryColor, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: kPrimaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kPrimaryColor.withValues(alpha: 0.3)),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, color: kPrimaryColor, size: 24),
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -511,7 +508,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         Text(
                           'Information importante',
                           style: TextStyle(
-                            color: Colors.blue,
+                            color: kPrimaryColor,
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
@@ -519,7 +516,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         SizedBox(height: 4),
                         Text(
                           'Votre demande sera envoyée au coiffeur qui la validera dans les plus brefs délais. Vous recevrez une notification de confirmation.',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                          style: TextStyle(color: kTextSecondaryColor, fontSize: 13),
                         ),
                       ],
                     ),
@@ -537,18 +534,22 @@ class _BookingScreenState extends State<BookingScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            style: const TextStyle(color: kTextSecondaryColor, fontSize: 14),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: kTextPrimaryColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -586,23 +587,29 @@ class _BookingScreenState extends State<BookingScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [kGoldColor, kGoldColor.withOpacity(0.8)],
+                        colors: [kPrimaryColor, kPrimaryColor.withOpacity(0.8)],
                       ),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       entry.key,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: kPrimaryColor,
+                        color: kTextPrimaryColor,
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    '${entry.value.length} créneau${entry.value.length > 1 ? 'x' : ''}',
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  Flexible(
+                    child: Text(
+                      '${entry.value.length} créneau${entry.value.length > 1 ? 'x' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kTextSecondaryColor, fontSize: 12),
+                    ),
                   ),
                 ],
               ),
@@ -622,17 +629,17 @@ class _BookingScreenState extends State<BookingScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       decoration: BoxDecoration(
                         gradient: isSelected 
-                          ? LinearGradient(colors: [kGoldColor, kGoldColor.withOpacity(0.8)])
+                          ? LinearGradient(colors: [kPrimaryColor, kPrimaryColor.withOpacity(0.8)])
                           : null,
-                        color: isSelected ? null : Colors.green.withOpacity(0.1),
+                        color: isSelected ? null : kPrimaryColor.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(25),
                         border: Border.all(
-                          color: isSelected ? kGoldColor : Colors.green.shade700,
+                          color: isSelected ? kPrimaryColor : kPrimaryColor,
                           width: 2,
                         ),
                         boxShadow: isSelected ? [
                           BoxShadow(
-                            color: kGoldColor.withOpacity(0.3),
+                            color: kPrimaryColor.withOpacity(0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -644,13 +651,13 @@ class _BookingScreenState extends State<BookingScreen> {
                           Icon(
                             Icons.access_time,
                             size: 18,
-                            color: isSelected ? kPrimaryColor : Colors.green,
+                            color: isSelected ? kPrimaryColor : kPrimaryColor,
                           ),
                           const SizedBox(width: 8),
                           Text(
                             fmtTime.format(slot.dateTime),
                             style: TextStyle(
-                              color: isSelected ? kPrimaryColor : Colors.white,
+                              color: isSelected ? kPrimaryColor : kTextPrimaryColor,
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),

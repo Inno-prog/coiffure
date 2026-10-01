@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 
+/// Sélecteur de créneau (date + heure) en bottom sheet.
+///
+/// Version simplifiée de `DateTimeSlotPicker` : la date passe par le
+/// `showDatePicker` natif, l'heure par l'horloge analogique `showTimePicker`.
+/// Le contenu est housed dans une zone défilante et contrainte par
+/// `BoxConstraints`, ce qui supprime tout débordement.
 class TimeSlotPicker extends StatefulWidget {
   final Function(DateTime) onSlotSelected;
   final List<DateTime> existingSlots;
-  
+
   const TimeSlotPicker({
     super.key,
     required this.onSlotSelected,
@@ -17,290 +24,350 @@ class TimeSlotPicker extends StatefulWidget {
 }
 
 class _TimeSlotPickerState extends State<TimeSlotPicker> {
-  DateTime _selectedDate = DateTime.now();
+  late DateTime _selectedDate;
   TimeOfDay? _selectedTime;
-  
-  final List<TimeOfDay> _availableTimes = [
-    const TimeOfDay(hour: 8, minute: 0),
-    const TimeOfDay(hour: 9, minute: 0),
-    const TimeOfDay(hour: 10, minute: 0),
-    const TimeOfDay(hour: 11, minute: 0),
-    const TimeOfDay(hour: 14, minute: 0),
-    const TimeOfDay(hour: 15, minute: 0),
-    const TimeOfDay(hour: 16, minute: 0),
-    const TimeOfDay(hour: 17, minute: 0),
-    const TimeOfDay(hour: 18, minute: 0),
-  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _selectedDate = DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime? get _selectedDateTime {
+    final time = _selectedTime;
+    if (time == null) return null;
+    return DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      time.hour,
+      time.minute,
+    );
+  }
+
+  bool get _isValid {
+    final dt = _selectedDateTime;
+    if (dt == null || dt.isBefore(DateTime.now())) return false;
+    return !widget.existingSlots.any(
+      (slot) =>
+          slot.year == dt.year &&
+          slot.month == dt.month &&
+          slot.day == dt.day &&
+          slot.hour == dt.hour &&
+          slot.minute == dt.minute,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+
     return Container(
+      constraints: BoxConstraints(maxHeight: media.size.height * 0.9),
       decoration: const BoxDecoration(
         color: kCardColor,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: const EdgeInsets.all(20),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: kBorderColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Créer un créneau',
+                style: TextStyle(
+                  color: kTextPrimaryColor,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildDateTile(context),
+              const SizedBox(height: 16),
+              _buildTimeButton(context),
+              const SizedBox(height: 16),
+              if (_selectedDateTime != null) _buildSummary(),
+              const SizedBox(height: 24),
+              _buildActions(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateTile(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: kPrimaryColor.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kPrimaryColor.withOpacity(0.5)),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.calendar_today, color: kPrimaryColor),
+        title: const Text(
+          'Date',
+          style: TextStyle(color: kTextSecondaryColor, fontSize: 14),
+        ),
+        subtitle: Text(
+          DateFormat('EEEE dd MMMM yyyy', 'fr_FR').format(_selectedDate),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: kTextPrimaryColor,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        trailing: const Icon(Icons.edit_calendar,
+            color: kPrimaryColor, size: 20),
+        onTap: () => _selectDate(context),
+      ),
+    );
+  }
+
+  Widget _buildTimeButton(BuildContext context) {
+    final time = _selectedTime;
+    final label = time == null
+        ? "Choisir l'heure"
+        : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: kPrimaryColor.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kPrimaryColor.withOpacity(0.5)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Handle
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          
           const Text(
-            'Créer un créneau',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+            'Heure',
+            style: TextStyle(color: kTextSecondaryColor, fontSize: 14),
           ),
-          const SizedBox(height: 24),
-          
-          // Sélecteur de date
-          Card(
-            color: kPrimaryColor.withOpacity(0.3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: kGoldColor, width: 1),
-            ),
-            child: ListTile(
-              leading: const Icon(Icons.calendar_today, color: kGoldColor),
-              title: const Text(
-                'Date',
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: kPrimaryColor,
+                fontSize: 30,
+                fontWeight: FontWeight.bold,
               ),
-              subtitle: Text(
-                DateFormat('EEEE dd MMMM yyyy', 'fr_FR').format(_selectedDate),
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _selectTime(context),
+              icon: const Icon(Icons.access_time, color: kPrimaryColor, size: 18),
+              label: const Text(
+                "Ouvrir l'horloge",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: kPrimaryColor),
               ),
-              trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white54, size: 16),
-              onTap: () => _selectDate(context),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: kPrimaryColor.withOpacity(0.6)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          
-          // Sélecteur d'heure (affiché après sélection de date)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            height: _selectedDate != DateTime.now().subtract(const Duration(days: 1)) ? null : 0,
-            child: _selectedDate != DateTime.now().subtract(const Duration(days: 1))
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Heures disponibles',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                          childAspectRatio: 2.5,
-                        ),
-                        itemCount: _availableTimes.length,
-                        itemBuilder: (context, index) {
-                          final time = _availableTimes[index];
-                          final dateTime = DateTime(
-                            _selectedDate.year,
-                            _selectedDate.month,
-                            _selectedDate.day,
-                            time.hour,
-                            time.minute,
-                          );
-                          
-                          final isAlreadyBooked = widget.existingSlots.any((slot) =>
-                            slot.year == dateTime.year &&
-                            slot.month == dateTime.month &&
-                            slot.day == dateTime.day &&
-                            slot.hour == dateTime.hour &&
-                            slot.minute == dateTime.minute
-                          );
-                          
-                          final isSelected = _selectedTime == time;
-                          
-                          return GestureDetector(
-                            onTap: isAlreadyBooked ? null : () => _selectTime(time),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: isAlreadyBooked
-                                    ? Colors.grey.withOpacity(0.3)
-                                    : isSelected
-                                        ? kGoldColor
-                                        : kGoldColor.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isAlreadyBooked
-                                      ? Colors.grey
-                                      : isSelected
-                                          ? kGoldColor
-                                          : kGoldColor.withOpacity(0.5),
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                                  style: TextStyle(
-                                    color: isAlreadyBooked
-                                        ? Colors.grey
-                                        : isSelected
-                                            ? kPrimaryColor
-                                            : kGoldColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      
-                      if (_selectedTime != null) ...[
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: kGoldColor.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: kGoldColor.withOpacity(0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.schedule, color: kGoldColor),
-                              const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Créneau sélectionné :',
-                                    style: TextStyle(color: Colors.white70, fontSize: 12),
-                                  ),
-                                  Text(
-                                    '${DateFormat('EEE dd MMM yyyy', 'fr_FR').format(_selectedDate)} à ${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}',
-                                    style: const TextStyle(
-                                      color: kGoldColor,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  )
-                : const SizedBox.shrink(),
-          ),
-          
-          if (_selectedTime != null) ...[
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white38),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text('Annuler', style: TextStyle(color: Colors.white70)),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _confirmSlot,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kGoldColor,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text(
-                      'Confirmer',
-                      style: TextStyle(
-                        color: kPrimaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          
-          const SizedBox(height: 16),
         ],
       ),
     );
   }
 
-  Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      locale: const Locale('fr', 'FR'),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: kGoldColor,
-              surface: kCardColor,
+  Widget _buildSummary() {
+    final dt = _selectedDateTime!;
+    final valid = _isValid;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: kPrimaryColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kPrimaryColor.withOpacity(0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.schedule, color: kPrimaryColor, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Créneau sélectionné :',
+                  style: TextStyle(color: kTextSecondaryColor, fontSize: 12),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${DateFormat('EEE dd MMM yyyy', 'fr_FR').format(dt)} à ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}',
+                  style: const TextStyle(
+                    color: kPrimaryColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  valid ? 'Disponible' : 'Créneau indisponible',
+                  style: TextStyle(
+                    color: valid ? kPrimaryColor : Colors.redAccent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
-          child: child!,
-        );
-      },
+        ],
+      ),
     );
-    
-    if (picked != null && picked != _selectedDate) {
+  }
+
+  Widget _buildActions() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: kTextMutedColor),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: const Text(
+              'Annuler',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: kTextSecondaryColor),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: ElevatedButton(
+            onPressed: _isValid ? _confirmSlot : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kPrimaryColor,
+              disabledBackgroundColor: kBorderColor,
+              foregroundColor: Colors.white,
+              disabledForegroundColor: kTextMutedColor,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: Text(
+              _isValid ? 'Confirmer' : 'Indisponible',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _isValid ? kPrimaryColor : kTextSecondaryColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _selectDate(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year, now.month, now.day)
+          .add(const Duration(days: 365)),
+      locale: const Locale('fr', 'FR'),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: kPrimaryColor,
+            surface: kCardColor,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+
+    if (picked != null && mounted) {
       setState(() {
-        _selectedDate = picked;
-        _selectedTime = null; // Reset time selection when date changes
+        _selectedDate = DateTime(picked.year, picked.month, picked.day);
+        _selectedTime = null;
       });
     }
   }
 
-  void _selectTime(TimeOfDay time) {
-    setState(() {
-      _selectedTime = time;
-    });
+  Future<void> _selectTime(BuildContext context) async {
+    final now = TimeOfDay.fromDateTime(DateTime.now());
+    final roundedMinute = now.minute < 30 ? 0 : 30;
+    final initial = _selectedTime ??
+        TimeOfDay(
+          hour: roundedMinute == 0 ? now.hour : now.hour,
+          minute: roundedMinute,
+        );
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      helpText: "Choisir l'heure du créneau",
+      cancelText: 'Annuler',
+      confirmText: 'Valider',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: kPrimaryColor,
+            onPrimary: Colors.white,
+            surface: kCardColor,
+            onSurface: kTextPrimaryColor,
+          ),
+          timePickerTheme: TimePickerThemeData(
+            backgroundColor: kCardColor,
+            dialBackgroundColor: kBorderColor,
+            hourMinuteColor: kPrimaryColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        ),
+      ),
+    );
+
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+    }
   }
 
   void _confirmSlot() {
-    if (_selectedTime != null) {
-      final dateTime = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        _selectedTime!.hour,
-        _selectedTime!.minute,
-      );
-      
-      widget.onSlotSelected(dateTime);
-      Navigator.pop(context);
-    }
+    final dt = _selectedDateTime;
+    if (dt == null || !_isValid) return;
+    widget.onSlotSelected(dt);
+    Navigator.pop(context);
   }
 }

@@ -1,0 +1,41 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Flutter: Téléphone (Sans fil - 192.168.100.234)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "192.168.100.234:5555",
+            "flutterMode": "debug"
+        },
+        {
+            "name": "Flutter: Téléphone (USB - 6310ce99)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "6310ce99",
+            "flutterMode": "debug"
+        },
+        {
+            "name": "Flutter: Android Emulator (Pixel 6 API 34)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "pixel_6_api_34",
+            "flutterMode": "debug",
+            "toolArgs": ["-d", "pixel_6_api_34"]
+        },
+        {
+            "name": "Flutter: Chrome (Web)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "chrome",
+            "flutterMode": "debug"
+        },
+        {
+            "name": "Flutter: Linux Desktop",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "linux",
+            "flutterMode": "debug"
+        }
+    ]
+}

@@ -3,8 +3,15 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/app_provider.dart';
 
+import '../../widgets/top_bar_actions.dart';
+
 class BarberProfileScreen extends StatefulWidget {
-  const BarberProfileScreen({super.key});
+  final VoidCallback? onNotificationTap;
+
+  const BarberProfileScreen({
+    super.key,
+    this.onNotificationTap,
+  });
 
   @override
   State<BarberProfileScreen> createState() => _BarberProfileScreenState();
@@ -17,6 +24,7 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   bool _isEditing = false;
+  Map<String, dynamic> _stats = {};
 
   @override
   void initState() {
@@ -26,6 +34,17 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
     _emailController.text = user.email;
     _phoneController.text = user.phone ?? '';
     _addressController.text = user.address ?? '';
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    final provider = context.read<AppProvider>();
+    final stats = await provider.getBarberStats();
+    if (mounted) {
+      setState(() {
+        _stats = stats;
+      });
+    }
   }
 
   @override
@@ -56,7 +75,7 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Profil mis à jour avec succès'),
-        backgroundColor: Colors.green,
+        backgroundColor: kPrimaryColor,
       ),
     );
   }
@@ -65,7 +84,6 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final user = provider.currentUser!;
-    final stats = provider.getBarberStats();
     final styles = provider.stylesForBarber(user.id);
 
     return Scaffold(
@@ -75,9 +93,8 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
         title: const Text('Mon Profil', style: TextStyle(color: Colors.white)),
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
-            onPressed: () => provider.logout(),
-            icon: const Icon(Icons.logout, color: Colors.white70),
+          TopBarActions(
+            onNotificationTap: widget.onNotificationTap,
           ),
         ],
       ),
@@ -90,7 +107,7 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [kGoldColor, kGoldColor.withOpacity(0.8)],
+                  colors: [kPrimaryColor, kPrimaryColor],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -103,15 +120,15 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: kPrimaryColor.withOpacity(0.2),
+                      color: const Color(0x33FFFFFF),
                       shape: BoxShape.circle,
-                      border: Border.all(color: kPrimaryColor, width: 2),
+                      border: Border.all(color: Colors.white, width: 2),
                     ),
                     child: Center(
                       child: Text(
                         user.name[0].toUpperCase(),
                         style: const TextStyle(
-                          color: kPrimaryColor,
+                          color: Colors.white,
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
                         ),
@@ -121,8 +138,11 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                   const SizedBox(height: 16),
                   Text(
                     user.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: kPrimaryColor,
+                      color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
@@ -131,24 +151,44 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                   const Text(
                     'Coiffeur Professionnel',
                     style: TextStyle(
-                      color: kPrimaryColor,
+                      color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 20),
                   
-                  // Statistiques du coiffeur
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildStat('Coiffures', '${styles.length}', kPrimaryColor),
-                      Container(width: 1, height: 40, color: kPrimaryColor.withOpacity(0.3)),
-                      _buildStat('Rendez-vous', '${stats['totalAppointments'] ?? 0}', kPrimaryColor),
-                      Container(width: 1, height: 40, color: kPrimaryColor.withOpacity(0.3)),
-                      _buildStat('Gains mois', '${(stats['monthlyEarnings'] ?? 0.0).toStringAsFixed(0)}', kPrimaryColor),
-                    ],
-                  ),
+                   // Statistiques du coiffeur
+                   Row(
+                     children: [
+                       Expanded(
+                         child: _buildStat(
+                             'Coiffures', '${styles.length}', Colors.white),
+                       ),
+                       Container(
+                           width: 1,
+                           height: 40,
+                           color: kBorderColor),
+                       Expanded(
+                         child: _buildStat(
+                           'Rendez-vous',
+                           '${_stats['totalAppointments'] ?? 0}',
+                           Colors.white,
+                         ),
+                       ),
+                       Container(
+                           width: 1,
+                           height: 40,
+                           color: kBorderColor),
+                       Expanded(
+                         child: _buildStat(
+                           'Gains mois',
+                           '${(_stats['monthlyEarnings'] ?? 0.0).toStringAsFixed(0)}',
+                           Colors.white,
+                         ),
+                       ),
+                     ],
+                   ),
                 ],
               ),
             ),
@@ -167,12 +207,12 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.store, color: kGoldColor, size: 20),
+                      Icon(Icons.store, color: kPrimaryColor, size: 20),
                       SizedBox(width: 8),
                       Text(
                         'Informations du salon',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: kTextPrimaryColor,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -217,14 +257,17 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Modifier les informations',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                        const Expanded(
+                          child: Text(
+                            'Modifier les informations',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: kTextPrimaryColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         TextButton.icon(
@@ -237,12 +280,14 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                           },
                           icon: Icon(
                             _isEditing ? Icons.save : Icons.edit,
-                            color: kGoldColor,
+                            color: kPrimaryColor,
                             size: 18,
                           ),
                           label: Text(
                             _isEditing ? 'Sauvegarder' : 'Modifier',
-                            style: const TextStyle(color: kGoldColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: kPrimaryColor),
                           ),
                         ),
                       ],
@@ -272,12 +317,12 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                                 _addressController.text = user.address ?? '';
                               },
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Colors.white38),
+                                side: const BorderSide(color: kTextMutedColor),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: const Text(
                                 'Annuler',
-                                style: TextStyle(color: Colors.white70),
+                                style: TextStyle(color: kTextSecondaryColor),
                               ),
                             ),
                           ),
@@ -286,7 +331,8 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                             child: ElevatedButton(
                               onPressed: _saveProfile,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: kGoldColor,
+                                backgroundColor: kPrimaryColor,
+                                foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               child: const Text(
@@ -321,7 +367,7 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
                   const Text(
                     'Actions rapides',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: kTextPrimaryColor,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -375,17 +421,23 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
   Widget _buildStat(String label, String value, Color color) {
     return Column(
       children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: color,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           label,
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: color.withOpacity(0.8),
             fontSize: 12,
@@ -398,7 +450,7 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
   Widget _buildInfoTile(String title, String value, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: kGoldColor, size: 18),
+        Icon(icon, color: kPrimaryColor, size: 18),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -406,12 +458,16 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(color: Colors.white60, fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kTextSecondaryColor, fontSize: 12),
               ),
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kTextPrimaryColor, fontSize: 14),
               ),
             ],
           ),
@@ -426,20 +482,20 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: kGoldColor.withOpacity(0.2),
+          color: kPrimaryColor.withOpacity(0.2),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, color: kGoldColor, size: 20),
+        child: Icon(icon, color: kPrimaryColor, size: 20),
       ),
       title: Text(
         title,
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: const TextStyle(color: kTextPrimaryColor, fontSize: 16),
       ),
       subtitle: Text(
         subtitle,
-        style: const TextStyle(color: Colors.white60, fontSize: 12),
+        style: const TextStyle(color: kTextSecondaryColor, fontSize: 12),
       ),
-      trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 16),
+      trailing: const Icon(Icons.arrow_forward_ios, color: kTextMutedColor, size: 16),
       contentPadding: EdgeInsets.zero,
     );
   }
@@ -456,32 +512,32 @@ class _BarberProfileScreenState extends State<BarberProfileScreen> {
       enabled: _isEditing,
       keyboardType: keyboardType,
       style: TextStyle(
-        color: _isEditing ? Colors.white : Colors.white70,
+        color: _isEditing ? kTextPrimaryColor : kTextSecondaryColor,
       ),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(
-          color: _isEditing ? Colors.white54 : Colors.white38,
+          color: _isEditing ? kTextSecondaryColor : kTextMutedColor,
         ),
         prefixIcon: Icon(
           icon,
-          color: _isEditing ? kGoldColor : Colors.white38,
+          color: _isEditing ? kPrimaryColor : kTextMutedColor,
         ),
         filled: true,
         fillColor: _isEditing ? kPrimaryColor.withOpacity(0.3) : Colors.transparent,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: _isEditing ? Colors.white24 : Colors.transparent,
+            color: _isEditing ? kBorderColor : Colors.transparent,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.white24),
+          borderSide: const BorderSide(color: kBorderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: kGoldColor),
+          borderSide: const BorderSide(color: kPrimaryColor),
         ),
       ),
       validator: required 

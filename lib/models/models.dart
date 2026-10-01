@@ -6,11 +6,32 @@ enum UserRole { client, barber }
 enum AppointmentStatus { pending, accepted, rejected, cancelled }
 enum NotificationType { appointment, validation, cancellation }
 
-// Couleurs de l'application (uniquement jaune)
-const Color kPrimaryColor = Color(0xFF1A1A2E);
-const Color kGoldColor = Color(0xFFFFD700);
-const Color kBgColor = Color(0xFF16213E);
-const Color kCardColor = Color(0xFF0F3460);
+// Moyen de paiement.
+// Aucune API de paiement mobile n'est encore disponible : la réservation se
+// fait sans paiement et le règlement se fait en espèces à la fin de la prestation.
+enum PaymentMethod { cash }
+
+extension PaymentMethodLabel on PaymentMethod {
+  String get label => 'Espèces';
+
+  IconData get icon => Icons.payments_outlined;
+}
+
+// Palette de l'application : vert et blanc.
+const Color kPrimaryColor = Color(0xFF14532D);
+const Color kBgColor = Color(0xFFF4F7F4);
+const Color kCardColor = Color(0xFFFFFFFF);
+
+// Texte
+const Color kTextPrimaryColor = Color(0xFF14261A);
+const Color kTextSecondaryColor = Color(0xFF5C6F62);
+const Color kTextMutedColor = Color(0xFF98A69C);
+
+// Bordures et séparateurs
+const Color kBorderColor = Color(0xFFE1E9E2);
+
+// Ombres portées des cartes blanches
+const Color kShadowColor = Color(0x14145A32);
 
 // Modèle Utilisateur
 class AppUser {
@@ -71,6 +92,7 @@ class HaircutStyle {
   final String imageUrl;
   final bool isLocalPath;
   final DateTime createdAt;
+  final String? supabaseId;
 
   HaircutStyle({
     required this.id,
@@ -81,6 +103,7 @@ class HaircutStyle {
     required this.imageUrl,
     this.isLocalPath = false,
     DateTime? createdAt,
+    this.supabaseId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   HaircutStyle copyWith({
@@ -92,6 +115,7 @@ class HaircutStyle {
     String? imageUrl,
     bool? isLocalPath,
     DateTime? createdAt,
+    String? supabaseId,
   }) {
     return HaircutStyle(
       id: id ?? this.id,
@@ -102,6 +126,7 @@ class HaircutStyle {
       imageUrl: imageUrl ?? this.imageUrl,
       isLocalPath: isLocalPath ?? this.isLocalPath,
       createdAt: createdAt ?? this.createdAt,
+      supabaseId: supabaseId ?? this.supabaseId,
     );
   }
 }
@@ -113,6 +138,7 @@ class TimeSlot {
   final DateTime dateTime;
   bool isBooked;
   final DateTime createdAt;
+  final String? supabaseId;
 
   TimeSlot({
     required this.id,
@@ -120,6 +146,7 @@ class TimeSlot {
     required this.dateTime,
     this.isBooked = false,
     DateTime? createdAt,
+    this.supabaseId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   TimeSlot copyWith({
@@ -128,6 +155,7 @@ class TimeSlot {
     DateTime? dateTime,
     bool? isBooked,
     DateTime? createdAt,
+    String? supabaseId,
   }) {
     return TimeSlot(
       id: id ?? this.id,
@@ -135,6 +163,7 @@ class TimeSlot {
       dateTime: dateTime ?? this.dateTime,
       isBooked: isBooked ?? this.isBooked,
       createdAt: createdAt ?? this.createdAt,
+      supabaseId: supabaseId ?? this.supabaseId,
     );
   }
 }
@@ -153,6 +182,13 @@ class Appointment {
   final double price;
   AppointmentStatus status;
   final DateTime createdAt;
+  final String? supabaseId;
+  /// Moyen de paiement prévu. Seul `cash` est géré pour l'instant :
+  /// le client réserve sans payer et règle en espèces après la prestation.
+  final PaymentMethod paymentMethod;
+  /// Passé à `true` par le coiffeur une fois le règlement en espèces encaissé.
+  bool isPaid;
+  DateTime? paidAt;
 
   Appointment({
     required this.id,
@@ -167,6 +203,10 @@ class Appointment {
     required this.price,
     this.status = AppointmentStatus.pending,
     DateTime? createdAt,
+    this.supabaseId,
+    this.paymentMethod = PaymentMethod.cash,
+    this.isPaid = false,
+    this.paidAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   Appointment copyWith({
@@ -182,6 +222,10 @@ class Appointment {
     double? price,
     AppointmentStatus? status,
     DateTime? createdAt,
+    String? supabaseId,
+    PaymentMethod? paymentMethod,
+    bool? isPaid,
+    DateTime? paidAt,
   }) {
     return Appointment(
       id: id ?? this.id,
@@ -196,7 +240,18 @@ class Appointment {
       price: price ?? this.price,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      supabaseId: supabaseId ?? this.supabaseId,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      isPaid: isPaid ?? this.isPaid,
+      paidAt: paidAt ?? this.paidAt,
     );
+  }
+
+  /// Règlement en espèces encaissé par le coiffeur.
+  Appointment markAsPaid({DateTime? when}) {
+    isPaid = true;
+    paidAt = when ?? DateTime.now();
+    return this;
   }
 }
 
@@ -210,6 +265,7 @@ class AppNotification {
   final String? appointmentId;
   bool isRead;
   final DateTime createdAt;
+  final String? supabaseId;
 
   AppNotification({
     required this.id,
@@ -220,6 +276,7 @@ class AppNotification {
     this.appointmentId,
     this.isRead = false,
     DateTime? createdAt,
+    this.supabaseId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   AppNotification copyWith({
@@ -231,6 +288,7 @@ class AppNotification {
     String? appointmentId,
     bool? isRead,
     DateTime? createdAt,
+    String? supabaseId,
   }) {
     return AppNotification(
       id: id ?? this.id,
@@ -241,6 +299,7 @@ class AppNotification {
       appointmentId: appointmentId ?? this.appointmentId,
       isRead: isRead ?? this.isRead,
       createdAt: createdAt ?? this.createdAt,
+      supabaseId: supabaseId ?? this.supabaseId,
     );
   }
 }

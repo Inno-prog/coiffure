@@ -1,0 +1,9 @@
+{
+    "dart.flutterSdkPath": "/home/inno/development/flutter",
+    "dart.debugExternalPackageLibraries": true,
+    "dart.debugSdkLibraries": false,
+    "flutter.launchMode": "debug",
+    "flutter.trackWidgetCreation": true,
+    "dart.previewFlutterUiGuides": true,
+    "dart.previewFlutterUiGuidesCustomTracking": true
+}

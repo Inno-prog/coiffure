@@ -1,17 +1,4 @@
-# TODO - Intégration Orange Money (om_sdk)
-
-## Étape 1
-- [ ] Valider la configuration actuelle : `OMConfig.init` dans `lib/main.dart` (valeurs vides)
-
-## Étape 2
-- [ ] Modifier `lib/main.dart` pour démarrer en sandbox (`sandbox: true`) et mettre une configuration par défaut bloquante (pas d’identifiants)
-- [ ] (Option) Ajouter un message explicite si le paiement est tenté sans identifiants
-
-## Étape 3
-- [ ] Vérifier compilation : `flutter pub get`
-- [ ] Lancer `flutter run` et tester le parcours : réservation → paiement (sandbox)
-
-## Étape 4 (plus tard)
-- [ ] Remplacer `sandbox: true` par `false`
-- [ ] Mettre les identifiants de production
+- [ ] Fix Supabase OAuth Google type mismatch in `lib/services/supabase_service.dart` by switching from `'google'` (String) to `OAuthProvider.google`.
+- [ ] Re-run `flutter analyze` / `flutter test` to ensure the compile error is resolved.
+- [ ] Verify Google authentication flow is functionally wired (redirect/deep link config as needed).
 

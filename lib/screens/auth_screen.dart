@@ -5,7 +5,7 @@ import '../providers/app_provider.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
-  
+
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -20,44 +20,46 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passCtrl = TextEditingController();
   String? _error;
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final provider = context.read<AppProvider>();
-    String? error;
-    
+
     if (_isLogin) {
-      error = provider.login(_emailCtrl.text.trim(), _passCtrl.text);
+      final error =
+          await provider.login(_emailCtrl.text.trim(), _passCtrl.text);
+      if (error == null) {
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        if (!mounted) return;
+        setState(() => _error = error);
+      }
     } else {
-      error = provider.register(
-        _nameCtrl.text.trim(), 
-        _emailCtrl.text.trim(), 
-        _phoneCtrl.text.trim(),
-        _passCtrl.text, 
-        _role
-      );
-    }
-    
-    if (error == null) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } else {
-      setState(() => _error = error);
+      final error = await provider.register(
+          _nameCtrl.text.trim(),
+          _emailCtrl.text.trim(),
+          _phoneCtrl.text.trim(),
+          _passCtrl.text,
+          _role);
+      if (error == null) {
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        if (!mounted) return;
+        setState(() => _error = error);
+      }
     }
   }
 
-  void _continueWithGoogle() {
-    // Simulation de connexion Google
+  Future<void> _continueWithGoogle() async {
     final provider = context.read<AppProvider>();
-    final error = provider.register(
-      'Utilisateur Google', 
-      'user@gmail.com', 
-      '',
-      'google_auth', 
-      _isLogin ? UserRole.client : _role
-    );
-    
+    final error = await provider.signInWithGoogle(role: _role);
+
     if (error == null) {
+      if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } else {
+      if (!mounted) return;
       setState(() => _error = error);
     }
   }
@@ -71,7 +73,7 @@ class _AuthScreenState extends State<AuthScreen> {
         elevation: 0,
         leading: Navigator.canPop(context)
             ? IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white70),
+                icon: const Icon(Icons.arrow_back, color: kTextPrimaryColor),
                 onPressed: () => Navigator.pop(context),
               )
             : null,
@@ -83,105 +85,102 @@ class _AuthScreenState extends State<AuthScreen> {
             key: _formKey,
             child: Column(
               children: [
-                const Icon(Icons.content_cut, size: 64, color: kGoldColor),
+                const Icon(Icons.content_cut, size: 64, color: kPrimaryColor),
                 const SizedBox(height: 8),
-                const Text(
-                  'CoiffPro',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: kGoldColor
-                  )
-                ),
+                const Text('CoiffPro',
+                    style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: kPrimaryColor)),
                 const SizedBox(height: 32),
-                
-                if (!_isLogin)
-                  _field(_nameCtrl, 'Nom complet', Icons.person),
+                if (!_isLogin) _field(_nameCtrl, 'Nom complet', Icons.person),
                 const SizedBox(height: 12),
                 _field(_emailCtrl, 'Email', Icons.email, isEmail: true),
                 const SizedBox(height: 12),
                 if (!_isLogin)
-                  _field(_phoneCtrl, 'Téléphone Orange Money', Icons.phone, keyboardType: TextInputType.phone),
+                  _field(_phoneCtrl, 'Téléphone Orange Money', Icons.phone,
+                      keyboardType: TextInputType.phone),
                 const SizedBox(height: 12),
                 _field(_passCtrl, 'Mot de passe', Icons.lock, isPassword: true),
-                
                 if (!_isLogin) ...[
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      const Text('Je suis :', style: TextStyle(color: Colors.white70)),
-                      const SizedBox(width: 16),
-                      _roleChip('Client', UserRole.client),
+                      const Text('Je suis :',
+                          style: TextStyle(color: kTextSecondaryColor)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _roleChip('Client', UserRole.client)),
                       const SizedBox(width: 8),
-                      _roleChip('Coiffeur', UserRole.barber),
+                      Expanded(child: _roleChip('Coiffeur', UserRole.barber)),
                     ],
                   ),
                 ],
-                
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),
                 ],
-                
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: kGoldColor,
+                      backgroundColor: kPrimaryColor,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: Text(
-                      _isLogin ? 'Se connecter' : 'S\'inscrire',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: kPrimaryColor,
-                        fontWeight: FontWeight.bold
-                      )
-                    ),
+                    child: Text(_isLogin ? 'Se connecter' : 'S\'inscrire',
+                        style: const TextStyle(
+                            fontSize: 16,
+                            color: kPrimaryColor,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ),
-                
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Expanded(child: Divider(color: Colors.white24)),
+                    const Expanded(child: Divider(color: kBorderColor)),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text('ou', style: TextStyle(color: Colors.white54)),
+                      child:
+                          Text('ou', style: TextStyle(color: kTextSecondaryColor)),
                     ),
-                    const Expanded(child: Divider(color: Colors.white24)),
+                    const Expanded(child: Divider(color: kBorderColor)),
                   ],
                 ),
-                
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: _continueWithGoogle,
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white24),
+                      side: const BorderSide(color: kBorderColor),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
-                    icon: const Icon(Icons.g_mobiledata, color: Colors.white, size: 24),
+                    icon: const Icon(Icons.g_mobiledata,
+                        color: kTextPrimaryColor, size: 24),
                     label: Text(
-                      _isLogin ? 'Continuer avec Google' : 'S\'inscrire avec Google',
-                      style: const TextStyle(fontSize: 16, color: Colors.white),
+                      _isLogin
+                          ? 'Continuer avec Google'
+                          : 'S\'inscrire avec Google',
+                      style: const TextStyle(fontSize: 16, color: kTextPrimaryColor),
                     ),
                   ),
                 ),
-                
                 TextButton(
-                  onPressed: () => setState(() { 
-                    _isLogin = !_isLogin; 
-                    _error = null; 
+                  onPressed: () => setState(() {
+                    _isLogin = !_isLogin;
+                    _error = null;
                   }),
                   child: Text(
-                    _isLogin ? 'Pas de compte ? S\'inscrire' : 'Déjà un compte ? Se connecter',
-                    style: const TextStyle(color: kGoldColor),
+                    _isLogin
+                        ? 'Pas de compte ? S\'inscrire'
+                        : 'Déjà un compte ? Se connecter',
+                    style: const TextStyle(color: kPrimaryColor),
                   ),
                 ),
               ],
@@ -193,28 +192,20 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _field(
-    TextEditingController ctrl, 
-    String label, 
-    IconData icon,
-    {bool isPassword = false, bool isEmail = false, TextInputType? keyboardType}
-  ) {
-    return TextFormField(
+    TextEditingController ctrl,
+    String label,
+    IconData icon, {
+    bool isPassword = false,
+    bool isEmail = false,
+    TextInputType? keyboardType,
+  }) {
+    return _PasswordField(
       controller: ctrl,
-      obscureText: isPassword,
-      keyboardType: keyboardType ?? (isEmail ? TextInputType.emailAddress : TextInputType.text),
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: Colors.white54),
-        prefixIcon: Icon(icon, color: kGoldColor),
-        filled: true,
-        fillColor: kCardColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none
-        ),
-      ),
-      validator: (v) => (v == null || v.isEmpty) ? 'Champ requis' : null,
+      label: label,
+      icon: icon,
+      isPassword: isPassword,
+      isEmail: isEmail,
+      keyboardType: keyboardType,
     );
   }
 
@@ -223,19 +214,91 @@ class _AuthScreenState extends State<AuthScreen> {
     return GestureDetector(
       onTap: () => setState(() => _role = role),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? kGoldColor : kCardColor,
+          color: selected ? kPrimaryColor : kCardColor,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? kPrimaryColor : kBorderColor,
+          ),
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: selected ? kPrimaryColor : Colors.white,
-            fontWeight: FontWeight.bold
-          )
+            color: selected ? kPrimaryColor : kTextPrimaryColor,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _PasswordField extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+  final bool isPassword;
+  final bool isEmail;
+  final TextInputType? keyboardType;
+
+  const _PasswordField({
+    required this.controller,
+    required this.label,
+    required this.icon,
+    required this.isPassword,
+    required this.isEmail,
+    this.keyboardType,
+  });
+
+  @override
+  State<_PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<_PasswordField> {
+  late bool _obscureText;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.isPassword;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: widget.controller,
+      obscureText: widget.isPassword ? _obscureText : false,
+      keyboardType: widget.keyboardType ??
+          (widget.isEmail ? TextInputType.emailAddress : TextInputType.text),
+      style: const TextStyle(color: kTextPrimaryColor),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        labelStyle: const TextStyle(color: kTextSecondaryColor),
+        prefixIcon: Icon(widget.icon, color: kPrimaryColor),
+        filled: true,
+        fillColor: kCardColor,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+        suffixIcon: widget.isPassword
+            ? IconButton(
+                tooltip: _obscureText
+                    ? 'Afficher le mot de passe'
+                    : 'Masquer le mot de passe',
+                icon: Icon(
+                  _obscureText ? Icons.visibility_off : Icons.visibility,
+                  color: kPrimaryColor,
+                ),
+                onPressed: () => setState(() => _obscureText = !_obscureText),
+              )
+            : null,
+      ),
+      validator: (v) => (v == null || v.isEmpty) ? 'Champ requis' : null,
     );
   }
 }

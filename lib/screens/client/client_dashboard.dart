@@ -1,3 +1,4 @@
+import '../../widgets/nav_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
@@ -17,50 +18,63 @@ class ClientDashboard extends StatefulWidget {
 class _ClientDashboardState extends State<ClientDashboard> {
   int _index = 0;
 
-  final _screens = const [
-    HomeScreen(),
-    ClientAppointmentsScreen(),
-    ClientNotificationsScreen(),
-    ClientProfileScreen(),
-  ];
+  void _goToTab(int index) {
+    setState(() => _index = index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final unreadCount = provider.unreadNotificationsCount;
 
+    final screens = [
+      HomeScreen(
+        onNotificationTap: () => _goToTab(2),
+        onNavigateTab: _goToTab,
+      ),
+      ClientAppointmentsScreen(
+        onNotificationTap: () => _goToTab(2),
+      ),
+      ClientNotificationsScreen(
+        onNotificationTap: () => _goToTab(2),
+      ),
+      ClientProfileScreen(
+        onNotificationTap: () => _goToTab(2),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: kBgColor,
-      body: _screens[_index],
+      body: IndexedStack(
+        index: _index,
+        children: screens,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
         backgroundColor: kPrimaryColor,
-        selectedItemColor: kGoldColor,
-        unselectedItemColor: Colors.white38,
+        selectedItemColor: Colors.white,
+        unselectedItemColor: const Color(0x99FFFFFF),
         type: BottomNavigationBarType.fixed,
         items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home),
+          BottomNavigationBarItem(
+            icon: NavIcon(icon: Icons.home, selected: _index == 0),
             label: 'Accueil',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today),
+          BottomNavigationBarItem(
+            icon: NavIcon(icon: Icons.calendar_today, selected: _index == 1),
             label: 'Rendez-vous',
           ),
           BottomNavigationBarItem(
-            icon: Stack(
-              children: [
-                const Icon(Icons.notifications),
-                if (unreadCount > 0)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
+            icon: NavIcon(
+              icon: Icons.notifications,
+              selected: _index == 2,
+              badge: unreadCount > 0
+                  ? Container(
                       padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.red,
-                        borderRadius: BorderRadius.circular(6),
+                        shape: BoxShape.circle,
                       ),
                       constraints: const BoxConstraints(
                         minWidth: 14,
@@ -70,18 +84,18 @@ class _ClientDashboardState extends State<ClientDashboard> {
                         '$unreadCount',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 8,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
                         ),
                         textAlign: TextAlign.center,
                       ),
-                    ),
-                  ),
-              ],
+                    )
+                  : null,
             ),
             label: 'Notifications',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person),
+          BottomNavigationBarItem(
+            icon: NavIcon(icon: Icons.person, selected: _index == 3),
             label: 'Profil',
           ),
         ],

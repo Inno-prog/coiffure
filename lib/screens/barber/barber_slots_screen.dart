@@ -4,9 +4,20 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../providers/app_provider.dart';
 import '../../widgets/datetime_slot_picker.dart';
+import '../../widgets/top_bar_actions.dart';
 
 class BarberSlotsScreen extends StatefulWidget {
-  const BarberSlotsScreen({super.key});
+  final VoidCallback? onNotificationTap;
+
+  /// Bouton retour : présent uniquement quand l'écran est ouvert par-dessus
+  /// la barre d'onglets du shell.
+  final VoidCallback? onBack;
+
+  const BarberSlotsScreen({
+    super.key,
+    this.onNotificationTap,
+    this.onBack,
+  });
 
   @override
   State<BarberSlotsScreen> createState() => _BarberSlotsScreenState();
@@ -14,15 +25,6 @@ class BarberSlotsScreen extends StatefulWidget {
 
 class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
   DateTime _selectedDate = DateTime.now();
-  final List<TimeOfDay> _workingHours = [
-    const TimeOfDay(hour: 9, minute: 0),
-    const TimeOfDay(hour: 10, minute: 0),
-    const TimeOfDay(hour: 11, minute: 0),
-    const TimeOfDay(hour: 14, minute: 0),
-    const TimeOfDay(hour: 15, minute: 0),
-    const TimeOfDay(hour: 16, minute: 0),
-    const TimeOfDay(hour: 17, minute: 0),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +42,25 @@ class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
         backgroundColor: kPrimaryColor,
         title: const Text('Mes Créneaux', style: TextStyle(color: Colors.white)),
         automaticallyImplyLeading: false,
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: widget.onBack,
+              ),
         actions: [
-          IconButton(
-            onPressed: () => _showAddSlotDialog(context),
-            icon: const Icon(Icons.add, color: kGoldColor),
+          TopBarActions(
+            onNotificationTap: widget.onNotificationTap,
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showAddSlotDialog(context),
+        backgroundColor: kPrimaryColor,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text('Nouveau créneau',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: Column(
         children: [
@@ -57,31 +72,55 @@ class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Sélectionnez un jour :',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    'Sélectionnez un jour :',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: kPrimaryColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700),
+                  ),
                 ),
-                GestureDetector(
-                  onTap: () => _selectDate(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: kGoldColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: kGoldColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.calendar_today, color: kGoldColor, size: 18),
-                        const SizedBox(width: 8),
-                        Text(
-                          DateFormat('EEE dd MMM', 'fr_FR').format(_selectedDate),
-                          style: const TextStyle(color: kGoldColor, fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: GestureDetector(
+                    onTap: () => _selectDate(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: kPrimaryColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kPrimaryColor.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.calendar_today,
+                              color: Colors.white, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              DateFormat('EEE dd MMM', 'fr_FR')
+                                  .format(_selectedDate),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -93,31 +132,44 @@ class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
           Expanded(
             child: daySlots.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.schedule, size: 64, color: Colors.white38),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Aucun créneau pour ce jour',
-                          style: TextStyle(color: Colors.white60, fontSize: 18),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Ajoutez vos disponibilités',
-                          style: TextStyle(color: Colors.white38, fontSize: 14),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: () => _showAddSlotDialog(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kGoldColor,
-                            foregroundColor: kPrimaryColor,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.schedule,
+                              size: 64, color: kTextMutedColor),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Aucun créneau pour ce jour',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: kTextSecondaryColor, fontSize: 18),
                           ),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Ajouter un créneau'),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Ajoutez vos disponibilités',
+                            textAlign: TextAlign.center,
+                            style:
+                                TextStyle(color: kTextMutedColor, fontSize: 14),
+                          ),
+                          const SizedBox(height: 24),
+                          ElevatedButton.icon(
+                            onPressed: () => _showAddSlotDialog(context),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kPrimaryColor,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.add),
+                            label: const Text(
+                              'Ajouter un créneau',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -143,8 +195,8 @@ class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: kGoldColor,
+            colorScheme: const ColorScheme.light(
+              primary: kPrimaryColor,
               surface: kCardColor,
             ),
           ),
@@ -170,22 +222,35 @@ class _BarberSlotsScreenState extends State<BarberSlotsScreen> {
       isScrollControlled: true,
       builder: (context) => DateTimeSlotPicker(
         existingSlots: existingSlots,
-        onSlotSelected: (dateTime) {
+        onSlotSelected: (dateTime) async {
+          // L'ID est généré par le provider pour garantir l'unicité.
           final slot = TimeSlot(
-            id: 'slot_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'pending',
             barberId: provider.currentUser!.id,
             dateTime: dateTime,
           );
-          
-          provider.addTimeSlot(slot);
-          
+
+          final added = await provider.addTimeSlot(slot);
+          if (!context.mounted) return;
+
+          if (added == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Ce créneau existe déjà'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+            return;
+          }
+
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Créneau ${DateFormat('dd/MM à HH:mm').format(dateTime)} ajouté'),
-              backgroundColor: Colors.green,
+              content: Text(
+                  'Créneau ${DateFormat('dd/MM à HH:mm').format(dateTime)} ajouté'),
+              backgroundColor: kPrimaryColor,
             ),
           );
-          
+
           // Mettre à jour la date sélectionnée si nécessaire
           setState(() {
             _selectedDate = DateTime(
@@ -217,7 +282,7 @@ class _SlotCard extends StatelessWidget {
         color: kCardColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: slot.isBooked ? Colors.red : Colors.green,
+          color: slot.isBooked ? Colors.red : kPrimaryColor,
           width: 2,
         ),
       ),
@@ -229,12 +294,12 @@ class _SlotCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: slot.isBooked 
                   ? Colors.red.withOpacity(0.2)
-                  : Colors.green.withOpacity(0.2),
+                  : kPrimaryColor.withOpacity(0.2),
               shape: BoxShape.circle,
             ),
             child: Icon(
               slot.isBooked ? Icons.event_busy : Icons.access_time,
-              color: slot.isBooked ? Colors.red : Colors.green,
+              color: slot.isBooked ? Colors.red : kPrimaryColor,
             ),
           ),
           const SizedBox(width: 16),
@@ -245,7 +310,7 @@ class _SlotCard extends StatelessWidget {
                 Text(
                   fmt.format(slot.dateTime),
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: kTextPrimaryColor,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -253,8 +318,10 @@ class _SlotCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   slot.isBooked ? 'Réservé' : 'Disponible',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: slot.isBooked ? Colors.red : Colors.green,
+                    color: slot.isBooked ? Colors.red : kPrimaryColor,
                     fontSize: 14,
                   ),
                 ),
@@ -276,15 +343,15 @@ class _SlotCard extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: kCardColor,
-        title: const Text('Supprimer le créneau', style: TextStyle(color: Colors.white)),
+        title: const Text('Supprimer le créneau', style: TextStyle(color: kTextPrimaryColor)),
         content: Text(
           'Êtes-vous sûr de vouloir supprimer ce créneau de ${DateFormat('HH:mm').format(slot.dateTime)} ?',
-          style: const TextStyle(color: Colors.white70),
+          style: const TextStyle(color: kTextSecondaryColor),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler', style: TextStyle(color: Colors.white60)),
+            child: const Text('Annuler', style: TextStyle(color: kTextSecondaryColor)),
           ),
           TextButton(
             onPressed: () {

@@ -4,259 +4,201 @@ import 'package:intl/intl.dart';
 import '../../models/models.dart';
 import '../../providers/app_provider.dart';
 
-class BarberStatsScreen extends StatelessWidget {
-  const BarberStatsScreen({super.key});
+import '../../widgets/logout_button.dart';
+import '../../widgets/top_bar_actions.dart';
+
+class BarberStatsScreen extends StatefulWidget {
+  final VoidCallback? onNotificationTap;
+
+  /// Bouton retour : présent uniquement quand l'écran est ouvert par-dessus
+  /// la barre d'onglets du shell.
+  final VoidCallback? onBack;
+
+  /// Alias de [onBack] utilisé par l'écran de notifications.
+  final VoidCallback? onClose;
+
+  const BarberStatsScreen({
+    super.key,
+    this.onNotificationTap,
+    this.onBack,
+    this.onClose,
+  });
+
+  @override
+  State<BarberStatsScreen> createState() => _BarberStatsScreenState();
+}
+
+class _BarberStatsScreenState extends State<BarberStatsScreen> {
+  Map<String, dynamic> _stats = {};
+  List<Appointment> _appointments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    final provider = context.read<AppProvider>();
+    final stats = await provider.getBarberStats();
+    final appointments = provider.getBarberAppointments();
+    if (mounted) {
+      setState(() {
+        _stats = stats;
+        _appointments = appointments;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final stats = _stats;
+    final appointments = _appointments;
     final provider = context.watch<AppProvider>();
-    final stats = provider.getBarberStats();
-    final appointments = provider.getBarberAppointments();
-    
-    // Calculs pour les statistiques
-    final totalAppointments = stats['totalAppointments'] ?? 0;
-    final monthlyAppointments = stats['monthlyAppointments'] ?? 0;
-    final monthlyEarnings = stats['monthlyEarnings'] ?? 0.0;
-    final pendingAppointments = stats['pendingAppointments'] ?? 0;
-    
-    final acceptedAppointments = appointments.where((a) => a.status == AppointmentStatus.accepted).length;
-    final rejectedAppointments = appointments.where((a) => a.status == AppointmentStatus.rejected).length;
+
+    final totalAppointments = (stats['totalAppointments'] as num?)?.toInt() ?? 0;
+    final monthlyAppointments = (stats['monthlyAppointments'] as num?)?.toInt() ?? 0;
+    final monthlyEarnings = (stats['monthlyEarnings'] as num?)?.toDouble() ?? 0.0;
+    final pendingAppointments =
+        (stats['pendingAppointments'] as num?)?.toInt() ?? 0;
+
+    final acceptedAppointments = appointments
+        .where((a) => a.status == AppointmentStatus.accepted)
+        .length;
+    final rejectedAppointments = appointments
+        .where((a) => a.status == AppointmentStatus.rejected)
+        .length;
+
+    final monthlySeries = _buildMonthlySeries(appointments);
+    final acceptanceRate = appointments.isEmpty
+        ? 0.0
+        : acceptedAppointments / appointments.length;
+
+    final currency = NumberFormat.decimalPattern('fr_FR');
 
     return Scaffold(
       backgroundColor: kBgColor,
       appBar: AppBar(
         backgroundColor: kPrimaryColor,
+        surfaceTintColor: Colors.transparent,
         title: const Text('Statistiques', style: TextStyle(color: Colors.white)),
         automaticallyImplyLeading: false,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Gains du mois
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [kGoldColor, kGoldColor.withOpacity(0.8)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
+        leading: widget.onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: widget.onBack,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: kPrimaryColor.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.attach_money, color: kPrimaryColor, size: 24),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Gains ce mois',
-                        style: TextStyle(
-                          color: kPrimaryColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+        actions: [
+          TopBarActions(
+            onNotificationTap: widget.onNotificationTap,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: kAccentColor,
+        backgroundColor: kPrimaryColor,
+        onRefresh: _loadStats,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            _Reveal(
+              child: _EarningsHeroCard(
+                earnings: monthlyEarnings,
+                appointmentCount: monthlyAppointments,
+                currency: currency,
+              ),
+            ),
+            const SizedBox(height: 24),
+            _Reveal(
+              delay: const Duration(milliseconds: 80),
+              child: _SectionHeader(
+                icon: Icons.insights_rounded,
+                title: "Vue d'ensemble",
+                subtitle: acceptanceRate == 0
+                    ? 'Aucune donnée pour le moment'
+                    : 'Taux de réussite ${(acceptanceRate * 100).toStringAsFixed(0)} %',
+              ),
+            ),
+            const SizedBox(height: 14),
+            _Reveal(
+              delay: const Duration(milliseconds: 140),
+              child: _KpiGrid(
+                items: [
+                  _Kpi(
+                    label: 'Total',
+                    value: totalAppointments,
+                    icon: Icons.event_available_rounded,
+                    color: kPrimaryColor,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '${monthlyEarnings.toStringAsFixed(0)} FCFA',
-                    style: const TextStyle(
-                      color: kPrimaryColor,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  _Kpi(
+                    label: 'En attente',
+                    value: pendingAppointments,
+                    icon: Icons.hourglass_top_rounded,
+                    color: const Color(0xFFFFB74D),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$monthlyAppointments rendez-vous confirmés',
-                    style: TextStyle(
-                      color: kPrimaryColor.withOpacity(0.7),
-                      fontSize: 14,
-                    ),
+                  _Kpi(
+                    label: 'Acceptés',
+                    value: acceptedAppointments,
+                    icon: Icons.check_circle_rounded,
+                    color: kPrimaryColor,
+                  ),
+                  _Kpi(
+                    label: 'Refusés',
+                    value: rejectedAppointments,
+                    icon: Icons.cancel_rounded,
+                    color: const Color(0xFFE57373),
                   ),
                 ],
               ),
             ),
-
             const SizedBox(height: 24),
-
-            // Statistiques principales
-            const Text(
-              'Vue d\'ensemble',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+            _Reveal(
+              delay: const Duration(milliseconds: 200),
+              child: _SectionHeader(
+                icon: Icons.show_chart_rounded,
+                title: 'Évolution des gains',
+                subtitle: '6 derniers mois',
               ),
             ),
-            const SizedBox(height: 16),
-
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.2,
-              children: [
-                _buildStatCard(
-                  'Total rendez-vous',
-                  totalAppointments.toString(),
-                  Icons.calendar_today,
-                  Colors.blue,
-                ),
-                _buildStatCard(
-                  'En attente',
-                  pendingAppointments.toString(),
-                  Icons.access_time,
-                  Colors.orange,
-                ),
-                _buildStatCard(
-                  'Acceptés',
-                  acceptedAppointments.toString(),
-                  Icons.check_circle,
-                  Colors.green,
-                ),
-                _buildStatCard(
-                  'Refusés',
-                  rejectedAppointments.toString(),
-                  Icons.cancel,
-                  Colors.red,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 24),
-
-            // Évolution mensuelle
-            const Text(
-              'Rendez-vous récents',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+            const SizedBox(height: 14),
+            _Reveal(
+              delay: const Duration(milliseconds: 260),
+              child: _BarChartCard(
+                series: monthlySeries,
+                currency: currency,
               ),
             ),
-            const SizedBox(height: 16),
-
+            const SizedBox(height: 24),
+            _Reveal(
+              delay: const Duration(milliseconds: 440),
+              child: _SectionHeader(
+                icon: Icons.history_rounded,
+                title: 'Activité récente',
+                subtitle: '5 derniers rendez-vous',
+              ),
+            ),
+            const SizedBox(height: 14),
             if (appointments.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: kCardColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(Icons.calendar_today, size: 48, color: Colors.white38),
-                    SizedBox(height: 16),
-                    Text(
-                      'Aucun rendez-vous encore',
-                      style: TextStyle(color: Colors.white60, fontSize: 16),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Vos clients pourront bientôt réserver',
-                      style: TextStyle(color: Colors.white38, fontSize: 14),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+              _Reveal(
+                delay: const Duration(milliseconds: 500),
+                child: _EmptyState(onRetry: _loadStats),
               )
             else
-              Column(
-                children: appointments.take(5).map((appointment) {
-                  return _buildRecentAppointment(appointment);
-                }).toList(),
-              ),
-
-            const SizedBox(height: 24),
-
-            // Informations sur le profil
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: kCardColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Votre profil',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [kGoldColor, kGoldColor.withOpacity(0.7)],
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            provider.currentUser!.name[0].toUpperCase(),
-                            style: const TextStyle(
-                              color: kPrimaryColor,
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              provider.currentUser!.name,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Coiffeur professionnel',
-                              style: TextStyle(color: kGoldColor, fontSize: 14),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Membre depuis ${DateFormat('MMMM yyyy', 'fr_FR').format(provider.currentUser!.createdAt)}',
-                              style: const TextStyle(color: Colors.white60, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              ...List.generate(appointments.take(5).length, (i) {
+                return _Reveal(
+                  delay: Duration(milliseconds: 480 + i * 70),
+                  child: _AppointmentTile(appointment: appointments[i]),
+                );
+              }),
+            const SizedBox(height: 8),
+            _Reveal(
+              delay: const Duration(milliseconds: 620),
+              child: _ProfileCard(
+                name: provider.currentUser?.name ?? '',
+                createdAt:
+                    provider.currentUser?.createdAt ?? DateTime.now(),
               ),
             ),
           ],
@@ -265,124 +207,726 @@ class BarberStatsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+  /// Gains des 6 derniers mois, du plus ancien au plus récent.
+  List<_MonthPoint> _buildMonthlySeries(List<Appointment> appointments) {
+    final now = DateTime.now();
+    final points = <_MonthPoint>[];
+
+    for (int i = 5; i >= 0; i--) {
+      final month = DateTime(now.year, now.month - i);
+      final matching = appointments.where((a) =>
+          a.dateTime.year == month.year &&
+          a.dateTime.month == month.month &&
+          a.status == AppointmentStatus.accepted);
+
+      points.add(
+        _MonthPoint(
+          label: DateFormat('MMM', 'fr_FR').format(month),
+          earnings: matching.fold<double>(0, (sum, a) => sum + a.price),
+          count: matching.length,
+        ),
+      );
+    }
+
+    return points;
+  }
+}
+
+/// Révélation progressive : fondu + translation, avec un léger retard.
+class _Reveal extends StatefulWidget {
+  final Widget child;
+  final Duration delay;
+
+  const _Reveal({required this.child, this.delay = Duration.zero});
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _opacity = curved;
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.06),
+      end: Offset.zero,
+    ).animate(curved);
+
+    Future.delayed(widget.delay, () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _slide,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _SectionHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: kAccentColor.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: kPrimaryColor, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: kTextPrimaryColor,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(color: kTextSecondaryColor, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EarningsHeroCard extends StatelessWidget {
+  final double earnings;
+  final int appointmentCount;
+  final NumberFormat currency;
+
+  const _EarningsHeroCard({
+    required this.earnings,
+    required this.appointmentCount,
+    required this.currency,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: kCardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [kPrimaryColor, kPrimaryColor],
+        ),
+        border: Border.all(color: kAccentColor.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: kAccentColor.withValues(alpha: 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 24),
+          Row(
+            children: [
+              _AnimatedIconBackground(
+                icon: Icons.savings_rounded,
+                color: kAccentColor,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Gains ce mois',
+                      style: TextStyle(
+                        color: kTextPrimaryColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Rendez-vous acceptés et encaissés',
+                      style: TextStyle(color: kTextSecondaryColor, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          const SizedBox(height: 20),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: earnings),
+            duration: const Duration(milliseconds: 1100),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${currency.format(value.round())} FCFA',
+                style: const TextStyle(
+                  color: kPrimaryColor,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white60,
-              fontSize: 12,
-            ),
-            textAlign: TextAlign.center,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today_rounded,
+                  size: 14, color: kTextSecondaryColor),
+              const SizedBox(width: 6),
+              Text(
+                '$appointmentCount rendez-vous',
+                style: const TextStyle(color: kTextSecondaryColor, fontSize: 13),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildRecentAppointment(Appointment appointment) {
-    final fmt = DateFormat('dd MMM', 'fr_FR');
-    final fmtTime = DateFormat('HH:mm');
-    
+class _AnimatedIconBackground extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _AnimatedIconBackground({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Icon(icon, color: color, size: 22),
+    );
+  }
+}
+
+class _Kpi {
+  final String label;
+  final int value;
+  final IconData icon;
+  final Color color;
+
+  const _Kpi({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+}
+
+class _KpiGrid extends StatelessWidget {
+  final List<_Kpi> items;
+
+  const _KpiGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final columns = width >= 600 ? 4 : 2;
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: columns,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: columns == 4 ? 1.25 : 1.5,
+      children: items.map((kpi) => _KpiCard(kpi: kpi)).toList(),
+    );
+  }
+}
+
+class _KpiCard extends StatelessWidget {
+  final _Kpi kpi;
+
+  const _KpiCard({required this.kpi});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: kCardColor,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {},
+        splashColor: kpi.color.withValues(alpha: 0.12),
+        highlightColor: kpi.color.withValues(alpha: 0.06),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: kBorderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: kpi.color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(kpi.icon, color: kpi.color, size: 18),
+              ),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: kpi.value.toDouble()),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) => Text(
+                  value.round().toString(),
+                  style: const TextStyle(
+                    color: kTextPrimaryColor,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                kpi.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kTextSecondaryColor, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthPoint {
+  final String label;
+  final double earnings;
+  final int count;
+
+  const _MonthPoint({
+    required this.label,
+    required this.earnings,
+    required this.count,
+  });
+}
+
+class _BarChartCard extends StatelessWidget {
+  final List<_MonthPoint> series;
+  final NumberFormat currency;
+
+  const _BarChartCard({required this.series, required this.currency});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxEarnings = series.fold<double>(
+      0,
+      (max, p) => p.earnings > max ? p.earnings : max,
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+      decoration: BoxDecoration(
+        color: kCardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kBorderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (maxEarnings <= 0)
+            const SizedBox(
+              height: 140,
+              child: Center(
+                child: Text(
+                  'Pas encore de gains enregistrés',
+                  style: TextStyle(color: kTextMutedColor, fontSize: 13),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: 160,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: series.map((point) {
+                  final ratio = point.earnings / maxEarnings;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            point.earnings > 0
+                                ? currency.format(point.earnings.round())
+                                : '',
+                            style: const TextStyle(
+                              color: kTextMutedColor,
+                              fontSize: 9,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: ratio),
+                            duration: const Duration(milliseconds: 900),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, value, _) => Container(
+                              height: (110 * value).clamp(4.0, 110.0),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: point.earnings == maxEarnings
+                                      ? [kAccentColor, kAccentAltColor]
+                                      : [
+                                          kAccentColor.withValues(alpha: 0.45),
+                                          kAccentColor.withValues(alpha: 0.85),
+                                        ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            point.label,
+                            style: TextStyle(
+                              color: point.earnings == maxEarnings
+                                  ? kPrimaryColor
+                                  : kTextMutedColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppointmentTile extends StatelessWidget {
+  final Appointment appointment;
+
+  const _AppointmentTile({required this.appointment});
+
+  @override
+  Widget build(BuildContext context) {
+    final dayFormat = DateFormat('dd MMM', 'fr_FR');
+    final timeFormat = DateFormat('HH:mm');
+
     Color statusColor;
     IconData statusIcon;
-    
+    String statusLabel;
+
     switch (appointment.status) {
       case AppointmentStatus.pending:
-        statusColor = Colors.orange;
-        statusIcon = Icons.access_time;
+        statusColor = const Color(0xFFFFB74D);
+        statusIcon = Icons.hourglass_top_rounded;
+        statusLabel = 'En attente';
         break;
       case AppointmentStatus.accepted:
-        statusColor = Colors.green;
-        statusIcon = Icons.check_circle;
+        statusColor = kPrimaryColor;
+        statusIcon = Icons.check_circle_rounded;
+        statusLabel = 'Accepté';
         break;
       case AppointmentStatus.rejected:
-        statusColor = Colors.red;
-        statusIcon = Icons.cancel;
+        statusColor = const Color(0xFFE57373);
+        statusIcon = Icons.cancel_rounded;
+        statusLabel = 'Refusé';
         break;
       case AppointmentStatus.cancelled:
-        statusColor = Colors.grey;
+        statusColor = kTextMutedColor;
         statusIcon = Icons.cancel_outlined;
+        statusLabel = 'Annulé';
         break;
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: kCardColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kBorderColor),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {},
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(statusIcon, color: statusColor, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        appointment.clientName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: kTextPrimaryColor,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        appointment.styleName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: kTextSecondaryColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      dayFormat.format(appointment.dateTime),
+                      style: const TextStyle(
+                        color: kTextSecondaryColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      timeFormat.format(appointment.dateTime),
+                      style: const TextStyle(
+                        color: kTextMutedColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _EmptyState({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+      decoration: BoxDecoration(
+        color: kCardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kBorderColor),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: kBorderColor,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.event_busy_rounded,
+              size: 32,
+              color: kTextMutedColor,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Aucun rendez-vous pour le moment',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kTextSecondaryColor, fontSize: 16),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Vos clients pourront réserver dès que vos créneaux seront publiés.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kTextMutedColor, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.tonalIcon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Actualiser'),
+            style: FilledButton.styleFrom(
+              foregroundColor: kPrimaryColor,
+              backgroundColor: kAccentColor.withValues(alpha: 0.14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  final String name;
+  final DateTime createdAt;
+
+  const _ProfileCard({required this.name, required this.createdAt});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            kAccentColor.withValues(alpha: 0.18),
+            kAccentColor.withValues(alpha: 0.04),
+          ],
+        ),
+        border: Border.all(color: kAccentColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.2),
               shape: BoxShape.circle,
+              color: kCardColor,
+              border: Border.all(color: kAccentColor, width: 3),
             ),
-            child: Icon(statusIcon, color: statusColor, size: 20),
+            child: Text(
+              name.isNotEmpty ? name[0].toUpperCase() : '?',
+              style: const TextStyle(
+                color: kAccentColor,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  appointment.clientName,
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    color: kTextPrimaryColor,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
+                const Text(
+                  'Coiffeur professionnel',
+                  style: TextStyle(color: kPrimaryColor, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
                 Text(
-                  appointment.styleName,
-                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  'Membre depuis ${DateFormat('MMMM yyyy', 'fr_FR').format(createdAt)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kTextMutedColor, fontSize: 12),
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                fmt.format(appointment.dateTime),
-                style: const TextStyle(color: kGoldColor, fontSize: 12),
-              ),
-              Text(
-                fmtTime.format(appointment.dateTime),
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-            ],
           ),
         ],
       ),
